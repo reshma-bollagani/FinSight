@@ -1,0 +1,229 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// Money is stored as exact DECIMAL(12,2). src/db.js converts it to plain numbers at the edge.
+
+model User {
+  id             Int       @id @default(autoincrement())
+  name           String
+  email          String?   @unique
+  phone          String?   @unique
+  password       String
+  refreshHash    String?
+  verified       Boolean   @default(true)
+  resetHash      String?   @unique
+  resetExpires   DateTime?
+  lastWeeklySent DateTime  @default(now())
+  householdId    Int?
+  createdAt      DateTime  @default(now())
+
+  household     Household?         @relation(fields: [householdId], references: [id], onDelete: SetNull)
+  categories    Category[]
+  transactions  Transaction[]
+  budgets       Budget[]
+  rules         CategoryRule[]
+  recurring     RecurringRule[]
+  goals         Goal[]
+  messages      ChatMessage[]
+  alerts        AlertLog[]
+  subscriptions PushSubscription[]
+  anomalies     Anomaly[]
+
+  @@index([householdId])
+}
+
+model Category {
+  id     Int    @id @default(autoincrement())
+  userId Int
+  name   String
+  color  String @default("#6366f1")
+  icon   String @default("🏷️")
+  type   String @default("expense")
+  // Essentials (rent, health...) are never suggested as places to cut
+  essential Boolean @default(false)
+
+  user         User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+  budgets      Budget[]
+  rules        CategoryRule[]
+  recurring    RecurringRule[]
+
+  @@unique([userId, name])
+}
+
+model Transaction {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  categoryId  Int
+  type        String
+  amount      Decimal  @db.Decimal(12, 2)
+  description String
+  date        DateTime
+  hash        String?
+  shared      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id])
+
+  @@unique([userId, hash])
+  @@index([userId, date])
+  @@index([categoryId])
+}
+
+model Budget {
+  id         Int     @id @default(autoincrement())
+  userId     Int
+  categoryId Int
+  amount     Decimal @db.Decimal(12, 2)
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, categoryId])
+  @@index([categoryId])
+}
+
+model CategoryRule {
+  id         Int    @id @default(autoincrement())
+  userId     Int
+  keyword    String
+  categoryId Int
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, keyword])
+  @@index([categoryId])
+}
+
+model RecurringRule {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  categoryId  Int
+  type        String
+  amount      Decimal  @db.Decimal(12, 2)
+  description String
+  frequency   String
+  nextRun     DateTime
+  dayOfMonth  Int      @default(1)
+  active      Boolean  @default(true)
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([categoryId])
+  @@index([active, nextRun])
+}
+
+model Goal {
+  id       Int      @id @default(autoincrement())
+  userId   Int
+  name     String
+  target   Decimal  @db.Decimal(12, 2)
+  saved    Decimal  @default(0) @db.Decimal(12, 2)
+  deadline DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model ChatMessage {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  role      String
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+model AlertLog {
+  id     Int    @id @default(autoincrement())
+  userId Int
+  key    String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+}
+
+// One-time codes for email and mobile verification. codeHash is an HMAC; it is null when Twilio Verify holds the code.
+model OtpCode {
+  id          Int      @id @default(autoincrement())
+  channel     String
+  target      String
+  codeHash    String?
+  expires     DateTime
+  tries       Int      @default(0)
+  sends       Int      @default(1)
+  windowStart DateTime @default(now())
+  lastSentAt  DateTime @default(now())
+
+  @@unique([channel, target])
+}
+
+model PushSubscription {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  endpointHash String   @unique
+  endpoint     String   @db.Text
+  p256dh       String
+  auth         String
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Household {
+  id         Int      @id @default(autoincrement())
+  name       String
+  inviteCode String   @unique
+  createdAt  DateTime @default(now())
+
+  members User[]
+  budgets HouseholdBudget[]
+}
+
+model HouseholdBudget {
+  id           Int     @id @default(autoincrement())
+  householdId  Int
+  categoryName String
+  amount       Decimal @db.Decimal(12, 2)
+
+  household Household @relation(fields: [householdId], references: [id], onDelete: Cascade)
+
+  @@unique([householdId, categoryName])
+}
+
+model Anomaly {
+  id            Int       @id @default(autoincrement())
+  userId        Int
+  key           String
+  type          String
+  severity      String    @default("warn")
+  title         String
+  detail        String    @db.Text
+  amount        Decimal   @db.Decimal(12, 2)
+  transactionId Int?
+  status        String    @default("new")
+  createdAt     DateTime  @default(now())
+  reviewedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@index([userId, status])
+}

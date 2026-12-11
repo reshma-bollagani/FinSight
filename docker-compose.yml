@@ -1,0 +1,82 @@
+services:
+  db:
+    image: mysql:8
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-rootpass}
+      MYSQL_DATABASE: finsight
+    volumes:
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DB_PASSWORD:-rootpass}"]
+      interval: 5s
+      retries: 20
+
+  server:
+    build: ./server
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: mysql://root:${DB_PASSWORD:-rootpass}@db:3306/finsight
+      NODE_ENV: ${NODE_ENV:-development}
+      # migrate = apply tracked migrations (safe). push / push-force are for throwaway local databases only.
+      DB_MODE: ${DB_MODE:-migrate}
+      TRUST_PROXY: "1"
+      JWT_SECRET: ${JWT_SECRET:-dev_access_secret_change_me}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev_refresh_secret_change_me}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      OTP_DEV_ECHO: ${OTP_DEV_ECHO:-true}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_VERIFY_SID: ${TWILIO_VERIFY_SID:-}
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:8090}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@finsight.local}
+      CRON_SECRET: ${CRON_SECRET:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      DEMO_ENABLED: ${DEMO_ENABLED:-true}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  client:
+    build: ./client
+    restart: unless-stopped
+    ports:
+      - "8090:80"
+    depends_on:
+      - server
+
+  # Dumps the database every BACKUP_EVERY_HOURS into ./backups and keeps the newest BACKUP_KEEP files.
+  # Restore: docker compose exec -T db mysql -uroot -p<password> finsight < backups/<file>.sql
+  backup:
+    image: mysql:8
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MYSQL_PWD: ${DB_PASSWORD:-rootpass}
+      BACKUP_EVERY_HOURS: ${BACKUP_EVERY_HOURS:-24}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          f=/backups/finsight-$$(date +%Y%m%d-%H%M%S).sql
+          if mysqldump -h db -uroot --single-transaction --routines finsight > $$f; then echo "backup written: $$f"; else echo "backup FAILED"; rm -f $$f; fi
+          n=0
+          for old in $$(ls -1t /backups/finsight-*.sql 2>/dev/null); do n=$$((n+1)); [ $$n -gt $$BACKUP_KEEP ] && rm -f $$old; done
+          sleep $$((3600 * BACKUP_EVERY_HOURS))
+        done
+
+volumes:
+  dbdata:

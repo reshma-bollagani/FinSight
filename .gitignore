@@ -1,0 +1,21 @@
+node_modules
+.env
+dist
+backups
+# Environment secrets
+.env.*
+!.env.example
+
+# Logs
+logs/
+*.log
+
+# Testing
+coverage/
+
+# Build files
+build/
+
+# System files
+.DS_Store
+Thumbs.db

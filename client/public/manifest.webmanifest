@@ -1,0 +1,20 @@
+{
+  "name": "FinSight: AI personal finance",
+  "short_name": "FinSight",
+  "description": "Track spending, set budgets and ask an AI assistant about your money.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#07142E",
+  "theme_color": "#1363DF",
+  "orientation": "portrait",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Add transaction", "url": "/transactions", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Ask the assistant", "url": "/assistant", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

@@ -27,4 +27,8 @@ export async function api(path, opts) {
   }
 }
 export const session = store;
-export const inr = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
+// Tolerates numeric strings (e.g. "1234.00") and never prints NaN.
+export const inr = (n) => {
+  const v = Number(n);
+  return (v < 0 ? '−₹' : '₹') + Math.round(Math.abs(Number.isFinite(v) ? v : 0)).toLocaleString('en-IN');
+};

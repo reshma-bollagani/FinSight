@@ -255,15 +255,37 @@ function HowItWorks() {
 
 const TRUST = [['🔐', 'Verified sign-in', 'Email and mobile numbers are proven with one-time codes.'], ['✓', 'Checked numbers', 'Every figure the AI writes is matched against your data.'], ['🛟', 'Works without AI', 'If the AI is unavailable you still get computed answers.'], ['📱', 'Installable', 'Add it to your phone’s home screen as an app.']];
 
+const SAFE = [
+  ['🔐', 'Proven sign-in', 'Email and mobile numbers are verified with one-time codes. Codes expire in 10 minutes and lock after 5 wrong tries.'],
+  ['🧮', 'Code does the maths', 'Every total, forecast and percentage is computed by code. The AI only puts it into words.'],
+  ['✅', 'Figures are checked', 'Each number in an AI reply is matched against your data. If one does not match, the reply is flagged or dropped.'],
+  ['🙈', 'Your data stays yours', 'Passwords are hashed, tokens are never logged, and household sharing only shows what you tick as shared.'],
+];
+const FAQ = [
+  ['Is it really free?', 'Yes. You can sign up with email, mobile or Google and use every feature.'],
+  ['Does it work without the AI?', 'Yes. If the AI is busy or unavailable you still get answers computed straight from your data.'],
+  ['How does FinSight know what looks unusual?', 'It compares each charge with your own history for that category, and flags large, duplicate or out-of-pattern ones for you to review.'],
+  ['Can I share budgets with family?', 'Yes. Start a household, share the invite code, and tick Share on the transactions you want others to see.'],
+  ['Will it nudge me about my budget?', 'Yes. Turn on notifications to be alerted at 80% and 100% of a budget, plus a weekly summary.'],
+];
+
+function Safety() {
+  return <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">{SAFE.map(([i, t, d]) => <div key={t} className="min-w-0 rounded-2xl border border-line bg-surface p-5"><div className="text-2xl" aria-hidden="true">{i}</div><h3 className="mt-3 font-semibold">{t}</h3><p className="mt-1 text-sm text-ink/65">{d}</p></div>)}</div>;
+}
+
+function Faq() {
+  return <div className="mx-auto max-w-3xl divide-y divide-line rounded-2xl border border-line bg-surface">{FAQ.map(([q, a]) => <details key={q} className="group px-5 py-4"><summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-semibold">{q}<span className="text-ink/40 transition group-open:rotate-45" aria-hidden="true">+</span></summary><p className="mt-2 text-sm text-ink/70">{a}</p></details>)}</div>;
+}
+
 export default function Landing() {
   const signedIn = !!session.get();
   return (
     <div className="overflow-x-hidden">
       <header className="sticky top-0 z-20 border-b border-line bg-paper/80 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3">
-          <div className="flex items-center gap-3 sm:gap-4"><Link to="/" aria-label="FinSight home"><Logo /></Link><AccountMenu className="shrink-0 !px-3 !py-1.5" /></div>
-          <nav className="hidden gap-8 text-sm text-ink/70 md:flex" aria-label="Page sections"><a href="#features" className="hover:text-leaf">Features</a><a href="#how" className="hover:text-leaf">How it works</a></nav>
-          <div className="flex items-center gap-2 sm:gap-3"><ThemeToggle />{!signedIn && <Link to="/login?mode=signup" className={`${btn} max-sm:hidden !px-4 !py-2 text-sm`}>Get started</Link>}</div>
+          <Link to="/" aria-label="FinSight home"><Logo /></Link>
+          <nav className="hidden gap-8 text-sm text-ink/70 md:flex" aria-label="Page sections"><a href="#features" className="hover:text-leaf">Features</a><a href="#how" className="hover:text-leaf">How it works</a><a href="#safety" className="hover:text-leaf">Safety</a><a href="#faq" className="hover:text-leaf">FAQ</a></nav>
+          <div className="flex items-center gap-2 sm:gap-3"><ThemeToggle />{!signedIn && <Link to="/login?mode=signup" className={`${btn} max-sm:hidden !px-4 !py-2 text-sm`}>Get started</Link>}<AccountMenu className="shrink-0 !px-3 !py-1.5" /></div>
         </div>
       </header>
 
@@ -293,6 +315,18 @@ export default function Landing() {
         <div className="mx-auto max-w-6xl px-5">
           <Reveal><h2 className="max-w-2xl text-3xl font-bold sm:text-4xl lg:text-5xl">From one typed line to advice you can trust</h2><p className="mt-3 max-w-2xl text-ink/65">Follow a transaction through the five stages FinSight runs on your data.</p></Reveal>
           <Reveal className="mt-8"><HowItWorks /></Reveal>
+        </div>
+      </section>
+
+      <section id="safety" className="mx-auto max-w-6xl scroll-mt-16 px-5 py-20">
+        <Reveal><h2 className="max-w-2xl text-3xl font-bold sm:text-4xl lg:text-5xl">Built so you can trust the numbers</h2><p className="mt-3 max-w-2xl text-ink/65">Money apps should be boring about safety. Here is what FinSight does to earn that.</p></Reveal>
+        <Reveal className="mt-8"><Safety /></Reveal>
+      </section>
+
+      <section id="faq" className="scroll-mt-16 border-y border-line bg-surface/60 py-20">
+        <div className="mx-auto max-w-6xl px-5">
+          <Reveal><h2 className="text-center text-3xl font-bold sm:text-4xl lg:text-5xl">Questions, answered</h2></Reveal>
+          <Reveal className="mt-8"><Faq /></Reveal>
         </div>
       </section>
 

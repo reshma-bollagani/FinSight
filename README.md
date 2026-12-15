@@ -1,129 +1,315 @@
-# FinSight: AI Personal Finance Manager
+# FinSight – AI Personal Finance Manager with Verified Insights
 
-Track spending, set budgets, and ask an AI assistant about your money. The assistant reads your live data on every question, so "am I overspending?" is judged by how far through the month you are, not by raw totals.
+FinSight is a full-stack web application that lets users record income and expenses, set budgets and savings goals, and ask an AI assistant questions about their own money.
 
-**By the numbers:** 65 API endpoints · 14 database tables · 220 automated tests (189 server, 31 client) · verified sign-in by email OTP, mobile OTP or Google · installable as a phone app.
+The central idea is simple: **the numbers are calculated by code, not guessed by AI**. FinSight works out every total, forecast and budget status itself, then uses the AI only to explain those results in plain language. Each figure in an AI reply is also checked against the user's own data before it is shown.
 
-## Sign-in and verification
+The application uses a React frontend, a Java Spring Boot backend, MySQL and Google Gemini to provide spending tracking, planning tools and trustworthy financial insights.
 
-Nobody gets a session without proving they own the email address or mobile number.
+---
 
-- **Two flows, kept apart.** *Log in* never asks for a name. *Create account* requires a valid name (letters, spaces, dots, apostrophes, hyphens; 2 to 60 characters), checked in the browser and again on the server before the code is used up.
-- **Email OTP** over SMTP (set `SMTP_USER` and `SMTP_PASS`). **Mobile OTP** through Twilio Verify (set the three `TWILIO_*` values). Google sign-in is optional.
-- **Code rules:** 6 digits, stored only as an HMAC hash, valid for 10 minutes, usable once (even if two requests race), 5 wrong attempts then locked, 30 second resend cooldown, 5 codes per address per hour, plus a per-IP rate limit.
-- **Backend gate:** a session is never issued for an unverified account, and there is no password-only signup. The browser cannot mark itself verified.
-- **Demo OTP is a separate mode.** With no email or SMS provider and `OTP_DEV_ECHO=true`, the code is shown on the login screen under a "Demo mode" banner. It can never run in production, and without a provider production simply refuses to send.
-- Existing password users can still log in (*Use my password instead*), and forgot-password still works.
+## The Idea
 
-## Logging and errors
+Most "AI finance" apps let a chatbot guess at numbers, and a wrong rupee amount is worse than no answer. FinSight is built around one rule:
 
-One-line, leveled logs (`LOG_LEVEL=debug|info|warn|error`, `LOG_FORMAT=json` for log shippers). Events cover startup and shutdown, every request (id, method, path, status, time), sign-in successes and failures, OTP sent / verified / failed, AI errors, fallbacks and rejected answers, anomaly findings, scheduled jobs and database failures. Passwords, OTP codes, tokens, API keys and hashes are redacted automatically, emails and phone numbers are masked, and request bodies are never logged. The client only ever sees a generic message for unexpected errors, with an `X-Request-Id` header that matches the server log.
+| Who | Responsibility |
+|---|---|
+| **Code** | Computes every total, percentage, forecast, budget status and verdict |
+| **AI (Gemini)** | Only explains the computed result in plain language |
+| **Claim verifier** | Checks every rupee and percentage in the AI reply against the user's data (within 1%) |
 
-## Trust and planning features
+If a figure does not match, a chat reply is retried once and then shown with a warning. Insight, review and explanation text that fails is replaced by the computed version. If Gemini is unavailable, everything still works with plain computed answers.
 
-- **Claim verifier.** Every rupee, percentage and large figure in an AI answer is checked against the user's own data (within 1%). A chat reply that fails is retried once, then shown with a warning. Insight, explain and review paragraphs that fail are dropped and the computed text is shown instead.
-- **Can I afford it?** Balance minus bills due in 30 days minus goal savings, compared with a safety buffer. Verdict: safe, tight or not affordable.
-- **30/60/90-day cash-flow forecast** with a likely range, built from recurring payments plus everyday spending and income patterns.
-- **Unusual spending** (large, duplicate, new big merchant, category spike) with a review lifecycle: new, reviewed, confirmed, dismissed. Re-scans never recreate a dismissed finding.
-- **Subscription detection** from transaction history, with one-click tracking.
-- **Essential categories** (Rent, Bills, Health by default). Advice and reviews never suggest cutting them.
-- **Monthly review** with computed highlights and a verified AI summary.
-
-Upgrading an existing database: run `docker compose up -d --build`. Migrations 2 (`anomalies_and_essentials`) and 3 (`otp_codes`) are applied automatically with `DB_MODE=migrate`, so `down -v` is not needed. Migration 3 replaces the short-lived `PhoneOtp` table with `OtpCode`; no user data is touched.
-
-## Architecture
-
-```mermaid
-flowchart LR
-  subgraph Browser
-    UI[React + Vite PWA<br/>service worker, push]
-  end
-  UI -- "/api (JWT)" --> NGINX[nginx]
-  NGINX --> API
-  subgraph Server[Node + Express]
-    API[app.js<br/>helmet, CORS, rate limits]
-    API --> R[routes/<br/>validate with Zod]
-    R --> S[services/<br/>spend, categorize, insights,<br/>chat tools, planner, anomalies, notify]
-    S --> L[lib/<br/>pure maths: forecast, pace, verifier,<br/>anomaly rules, recurring detection]
-    JOBS[jobs + cron<br/>recurring, weekly summary]
-    JOBS --> S
-  end
-  S -- Prisma --> DB[(MySQL 8<br/>exact DECIMAL money)]
-  S -- "REST, timeout + retry" --> G[Gemini]
-  S --> MAIL[SMTP]
-  S --> PUSH[Web Push]
-  S --> SMS[Twilio Verify]
-  BK[backup container<br/>mysqldump every 24h] --> DB
-  EXT[external pinger] -- "POST /api/cron/run" --> API
-```
-
-**The rule that keeps the AI honest:** code computes every number (pace, verdicts, drivers of change, budgets). Gemini only words them, and everything still works with plain-text answers if Gemini is down. The user id always comes from the login token, never from the model.
-
-## Run it (Docker)
-
-```
-cp .env.example .env      # set JWT_SECRET, JWT_REFRESH_SECRET, GEMINI_API_KEY
-docker compose up --build
-```
-Open http://localhost:8090 and press **Try the demo account** for a ready-made account with three months of data.
-
-Upgrading from an older FinSight database: it was created with `db push`, which migrations cannot adopt. For local data, run `docker compose down -v` once (this deletes the old local database), then `docker compose up --build`.
+---
 
 ## Features
 
-| Area | What it does |
-|---|---|
-| Accounts | Email + password, Google, mobile OTP, password reset by email link, refresh-token rotation, logout that really revokes |
-| Money | Transactions, budgets, goals, recurring payments, CSV import (skips duplicates) and export, PDF reports |
-| Quick entry | Type `Swiggy 450 yesterday`, `rent 15k on 5th`, `chai 40` and confirm. Or photograph a receipt (Gemini reads it, you confirm) |
-| AI | Assistant with 7 tools (spend, budgets, monthly totals, top expenses, **search individual transactions**, goals, recurring), auto-categorization that learns from your corrections, AI insights, **"Why did this change?"** panel |
-| Alerts | Email and push when a budget hits 80% / 100%, weekly "your week in numbers" summary |
-| Together | Households with shared budgets. Only transactions you tick "share" are visible to others |
-| Views | Spending calendar heatmap, analytics, dark mode |
-| Mobile | PWA: install to home screen, offline app shell, push notifications |
+**Core money tracking**
+- Transactions with categories, search and filters
+- CSV import (skips duplicates) and export, plus PDF reports
+- Budgets per category with alerts at 80% and 100%
+- Savings goals and recurring payments
+- Spending calendar heatmap and analytics
 
-## Configuration
+**Quick entry**
+- Type a line such as `Swiggy 450 yesterday, rent 15k on 5th` and confirm
+- Photograph a receipt (Gemini reads it, the user confirms before saving)
+- Auto-categorization that learns from corrections
+
+**Planning and trust features**
+- **Can I afford it?** Balance minus bills due in 30 days minus goal savings, compared with a safety buffer. Verdict: safe, tight or not affordable
+- **30/60/90-day cash-flow forecast** with a likely range
+- **Unusual spending detection** (large, duplicate, new big merchant, category spike) with a review lifecycle: new, reviewed, confirmed, dismissed
+- **Subscription detection** from transaction history
+- **Essential categories** (Rent, Bills, Health by default) that advice never suggests cutting
+- **Monthly review** with computed highlights and a verified summary
+- AI assistant with 7 data tools, AI insights and a "Why did this change?" panel
+
+**Accounts and sharing**
+- Verified sign-up and login by email OTP, mobile OTP, Google or password
+- Households with shared budgets (only transactions marked "share" are visible)
+- Installable phone app (PWA) with push notifications and email alerts
+
+---
+
+## Technology Stack
+
+| Category | Technology |
+|---|---|
+| Frontend | JavaScript (JSX), React 18, Vite, Tailwind CSS, Chart.js, React Router |
+| Backend language | Java 21 |
+| Backend framework | Spring Boot 3.3 (Spring Web, Spring Security, Spring Data JPA) |
+| Database | MySQL 8 |
+| ORM and migrations | Hibernate (JPA) and Flyway |
+| Validation | Jakarta Bean Validation |
+| AI | Google Gemini (REST, function calling) |
+| Authentication | JWT (jjwt) access tokens, rotating refresh tokens, OTP (SMTP email), Google sign-in, BCrypt |
+| Notifications | Web Push (VAPID), email (SMTP) |
+| Testing | JUnit 5, Spring Boot Test, MockMvc, H2 (server) · Vitest, Testing Library (client) |
+| Deployment | Docker Compose (database, Spring Boot server, client, backups) |
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    U[User browser / installed app] -->|HTTPS| C[React client<br/>Vite build]
+    C -->|REST /api| S[Spring Boot server]
+
+    subgraph Server
+        R[Controllers<br/>validate + respond] --> SV[Services<br/>business logic]
+        SV --> L[Repositories<br/>Spring Data JPA]
+        MW[Security filter<br/>JWT, errors] --> R
+    end
+
+    S --> MW
+    L -->|Hibernate| DB[(MySQL)]
+    SV -->|prompt with computed facts| G[Gemini API]
+    G -->|reworded text| V{Claim verifier}
+    V -->|figures match| SV
+    V -->|mismatch| F[Retry or fall back to computed text]
+    SV --> M[Email / SMS / Push]
+```
+
+### Project Structure
+
+```
+FinSight/
+│
+├── backend/                         Spring Boot API (Java 21, Maven)
+│   ├── src/main/java/com/finsight/
+│   │   ├── web/                     REST controllers: HTTP in, HTTP out
+│   │   ├── service/                 business logic (accounts, OTP, planner, anomalies, chat, reports, jobs)
+│   │   ├── logic/                   pure maths: forecast, verifier, anomaly rules (no Spring, no database)
+│   │   ├── ai/                      Gemini client over REST
+│   │   ├── repo/                    Spring Data JPA repositories
+│   │   ├── domain/                  JPA entities (User, Transaction, Budget, ...)
+│   │   ├── dto/                     request and response shapes, with validation rules
+│   │   ├── security/                JWT service and request filter
+│   │   ├── config/                  security setup, typed settings
+│   │   └── common/                  error handling, date and money helpers
+│   ├── src/main/resources/
+│   │   ├── application.yml          settings (read from environment variables)
+│   │   └── db/migration/            Flyway migrations V1..V3
+│   ├── src/test/                    JUnit and MockMvc tests
+│   └── Dockerfile                   builds the jar inside Docker, then runs it
+│
+├── client/                          React app (Vite, Tailwind)
+├── docker-compose.yml               db, Spring Boot server, client, backup
+├── .env.example
+└── README.md
+```
+
+---
+
+## Installation and Setup
+
+### Prerequisites
+- Docker Desktop
+- Git
+
+### 1. Clone the repository
+```bash
+git clone https://github.com/reshma-bollagani/FinSight.git
+cd FinSight
+```
+
+### 2. Create the environment file
+Windows: `copy .env.example .env` · macOS/Linux: `cp .env.example .env`
+
+Open `.env` and set at least:
 
 | Variable | Purpose |
 |---|---|
-| `NODE_ENV=production` | Turns the on-screen OTP off, requires 32+ character secrets and `CLIENT_URL` |
-| `DB_MODE` | `migrate` (default, safe), `push` / `push-force` for throwaway local DBs, `none` |
-| `CRON_SECRET` | Enables `POST /api/cron/run` for an external scheduler (header `x-cron-secret`) |
-| `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | Web push. Generate with `docker compose run --rm server npm run vapid` |
-| `SENTRY_DSN` | Error tracking (optional) |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | AI. The newest Flash model is discovered automatically unless pinned |
-| `GOOGLE_CLIENT_ID`, `TWILIO_*`, `SMTP_*` | Google sign-in, real SMS, real email |
-| `DEMO_ENABLED` | Shows the demo-account button |
-| `BACKUP_EVERY_HOURS`, `BACKUP_KEEP` | Backup schedule and retention |
+| `JWT_SECRET`, `JWT_REFRESH_SECRET` | Two different random strings, 32+ characters |
+| `GEMINI_API_KEY` | AI features (optional: without it you still get computed answers) |
 
-Restore a backup: `docker compose exec -T db mysql -uroot -p<password> finsight < backups/<file>.sql`
+Never commit `.env`: it is already in `.gitignore`. Optional features (email, SMS, Google sign-in, push notifications) are switched on by adding their keys from `.env.example`.
 
-## Before you make it public
-
-1. `NODE_ENV=production`, strong `JWT_SECRET` / `JWT_REFRESH_SECRET`, `DB_PASSWORD`, `CLIENT_URL=https://...`, `DEMO_ENABLED=false` if you do not want a demo.
-2. Real SMS (Twilio Verify) if you keep mobile OTP. Without it the endpoint answers "SMS is not configured" in production.
-3. Use a host that stays awake, or point a free pinger (cron-job.org, GitHub Actions) at `POST /api/cron/run` every 30 minutes. Recurring payments and the weekly summary catch up on every run, so a late wake-up never loses them.
-4. Serve over HTTPS (needed for the PWA, push and Google sign-in).
-
-## Develop and test
-
-```
-cd server && npm install && npm test        # 189 tests, no MySQL or internet needed
-cd client && npm install && npm test        # 31 component tests (Vitest + Testing Library)
-cd client && npm install && npm run dev
-```
-API tests run the real routes against an in-memory Prisma stand-in (`server/tests/helpers/fakePrisma.js`), with a fake AI and captured email. Changing the schema: edit `schema.prisma`, run `npx prisma migrate dev --name what_changed`, commit the new folder under `prisma/migrations`.
-
-## Layout
-
-```
-server/src/app.js            builds the Express app from injected dependencies (testable)
-server/src/routes/           HTTP only: validate, call a service, respond
-server/src/services/         business logic and integrations (Gemini, mail, push, SMS, PDF, jobs)
-server/src/lib/              pure functions with no I/O: finance maths, snapshot, quick-add parser
-server/src/middleware/       auth, validation, rate limits, error handling
-server/prisma/migrations/    tracked schema history
-client/src/                  React pages, Features.jsx for the newer ones
+### 3. Start the application
+```bash
+docker compose up -d --build
 ```
 
-See [DECISIONS.md](DECISIONS.md) for why things are built this way.
+### 4. Open it
+- App: http://localhost:8090 (press **Try the demo account** for four months of sample data)
+
+The first build downloads the Java libraries inside Docker, so it takes a few minutes. Upgrading an existing install uses the same command. Flyway adopts the existing tables and keeps your data. **Never run `docker compose down -v`**: it deletes the database.
+
+---
+
+## Backend
+
+Every feature runs on the Spring Boot backend: sign-in (email OTP, mobile OTP, password, Google), transactions, budgets, goals, AI assistant, insights, planner, unusual-spending checks, recurring payments, reports, CSV import/export, households, push notifications, scheduled jobs and rate limiting. The React app talks to it through the same `/api` paths as before, so nothing changes on screen.
+
+The backend replaced an earlier Node.js and Express version. The API paths and the database stayed the same, so the React app works unchanged.
+
+---
+
+## REST API Endpoints
+
+The API has 65 endpoints, all served by the Spring Boot backend.
+
+| Group | Endpoints | Description |
+|---|---|---|
+| Auth | `POST /api/auth/otp/send`, `/otp/verify`, `/login`, `/google`, `/refresh`, `/logout`, `/forgot`, `/reset` | Verified sign-in and session handling |
+| Profile | `GET /api/me`, `PATCH /api/me` | Current user and name |
+| Transactions | `GET/POST /api/transactions`, `PUT/DELETE /api/transactions/:id` | Record and manage money movements |
+| Quick entry | `POST /api/transactions/parse`, `POST /api/transactions/receipt`, `POST /api/import`, `GET /api/export` | Text entry, receipt photo, CSV |
+| Budgets and goals | `GET/PUT /api/budgets`, `GET/POST /api/goals`, `POST /api/goals/:id/add` | Limits and savings targets |
+| Recurring | `GET/POST /api/recurring`, `GET /api/recurring/detect` | Bills and subscription detection |
+| Insights | `GET /api/dashboard`, `/analytics`, `/insights`, `/explain`, `/calendar`, `/reports` | Views and AI-worded summaries |
+| Planning | `POST /api/affordability`, `GET /api/forecast/cashflow`, `GET /api/review` | Afford check, forecast, monthly review |
+| Unusual spending | `GET /api/anomalies`, `POST /api/anomalies/scan`, `PATCH /api/anomalies/:id` | Findings and review status |
+| Assistant | `GET/POST/DELETE /api/chat` | AI chat with data tools |
+| Household | `GET/POST /api/household`, `/join`, `/leave`, `PUT /household/budget` | Shared budgets |
+| Notifications | `GET /api/push/key`, `POST /push/subscribe`, `/push/test` | Web push |
+| System | `GET /health` (server), `POST /api/cron/run`, `GET /api/ai/status` | Status and scheduled jobs |
+
+### Example: add a transaction
+
+`POST /api/transactions`
+
+```json
+{
+  "type": "expense",
+  "amount": 450,
+  "description": "Swiggy dinner",
+  "date": "2026-12-10",
+  "categoryId": 3
+}
+```
+
+---
+
+## Validation and Security Rules
+
+- All request bodies are validated with Jakarta Bean Validation (and extra checks in the service layer). Invalid data returns HTTP 400 with a clear message.
+- The user id always comes from the login token, never from the request or the AI.
+- Names must be 2 to 60 characters (letters, spaces, dots, apostrophes, hyphens), checked in the browser and on the server before a code is used.
+- OTP codes: 6 digits, stored only as an HMAC hash, valid for 10 minutes, single use (even under concurrent requests), locked after 5 wrong attempts, 30 second resend cooldown, 5 codes per address per hour, plus a per-IP limit.
+- No session is issued to an unverified account. There is no password-only signup.
+- Refresh tokens rotate and are revoked on logout.
+- Logs redact passwords, codes, tokens and keys, mask emails and phone numbers, and never record request bodies.
+
+---
+
+## Insights Engine
+
+| Output | How it is computed |
+|---|---|
+| Budget status and pace | Spent vs limit, judged by how far through the month it is |
+| Forecast | Recurring payments plus everyday spending and income patterns, with a likely range |
+| Affordability | Balance − bills due in 30 days − goal savings, compared with a buffer |
+| Unusual spending | Statistical comparison with the user's own history per category |
+| Subscription detection | Repeated merchants with regular amounts and intervals |
+| AI wording | Gemini rewrites the computed facts, then the claim verifier checks them |
+
+It uses statistics and rules on the user's own data. It does not train a machine-learning model, and "unusual" means out of pattern, not proven fraud.
+
+---
+
+## Automated Testing
+
+| Part | Command | Tests |
+|---|---|---|
+| Backend (Java) | `cd backend && mvn test` | 36 |
+| Client | `cd client && npm test` | 32 |
+
+| Test area | Scenarios |
+|---|---|
+| Authentication | OTP send and verify, wrong codes and attempt countdown, resend throttling, name rules, token refresh and logout revocation |
+| Data isolation | One user can never read or change another user's data |
+| Money features | Transactions (auto-categorising), budgets, goals, dashboard totals, demo account |
+| Planning and AI | Afford check, 30/60/90-day forecast, recurring rules, unusual-spending scan and review, chat history, insights, receipt and quick-add (with a fake AI, so no key is needed) |
+| Data and sharing | CSV import (duplicates, bad dates), export (formula-injection guard), PDF report, households, push and cron protection |
+| Pure maths | Quick-add parser, claim verifier, recurring dates, affordability, forecast, anomaly and subscription detection, Indian rupee formatting |
+| Validation | Names, emails, phone numbers, amounts and dates |
+| Client | Login and signup forms, account menu, landing page, amount formatting |
+
+Backend tests start the real Spring application against an in-memory H2 database and call the API through MockMvc, so no MySQL is needed.
+
+---
+
+## Key Design Decisions
+
+1. **Code computes, AI words.** Numbers never come from the model. This is what makes the answers checkable.
+2. **Claim verifier.** A cheap, automatic check that catches invented or altered figures.
+3. **Spring dependency injection.** Services get their repositories, mail and clock through constructors, so tests can run without real services.
+4. **Controller → service → repository.** HTTP, business logic and data access are separate layers.
+5. **Flyway migrations.** Schema changes are versioned SQL files applied automatically on startup. Databases created earlier are adopted without losing data.
+6. **OTP with hashed codes.** Verified sign-in without storing codes in plain text.
+7. **Graceful degradation.** Without Gemini, email, SMS or push keys, the app still runs and says clearly what is off.
+
+More detail in [DECISIONS.md](DECISIONS.md).
+
+---
+
+## Limitations
+
+- Built for demonstration and learning, not as a licensed financial product.
+- Amounts are in Indian rupees only.
+- Insights are statistical and rule-based, not trained predictions.
+- Server times are UTC, so day boundaries can differ slightly from local time.
+- Real email, SMS and Google sign-in need the user's own provider keys.
+- Not intended for storing real production financial data without a security review.
+
+---
+
+## AI Usage Disclosure
+
+AI tools were used as development assistants during this project.
+
+**Tool used:** Claude (Anthropic).
+
+**Areas where AI assistance was used:**
+- Debugging and implementation guidance
+- Test-case scaffolding
+- Documentation drafting
+- UI refinement
+
+**Developer verification:** the application was run locally with Docker, the features were exercised in the browser, and the automated test suites were executed. AI-generated suggestions were reviewed and modified during implementation.
+
+Within the product itself, Gemini is used only to reword numbers that code has already computed.
+
+---
+
+## Future Enhancements
+
+- Multi-currency support
+- Bank statement import (PDF and more formats)
+- Shared-expense settle-up inside households
+- Exportable monthly review as PDF
+- Time-zone aware day boundaries
+- Improved accessibility and offline editing
+
+---
+
+## Author
+
+**Reshma Bollagani**
+
+GitHub: https://github.com/reshma-bollagani
+
+Developed as a full-stack and applied-AI portfolio project.

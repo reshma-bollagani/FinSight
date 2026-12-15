@@ -11,8 +11,8 @@ export async function logout(navigate) {
 }
 
 // The one account control used everywhere (landing page and app). It reacts to the signed-in state:
-// signed out -> a Log in link; signed in -> your name with Account, Profile and Log out.
-export function AccountMenu({ compact = false, className = '' }) {
+// Sits at the top right. signed out -> a Log in link; signed in -> your name with Account, Profile and Log out.
+export function AccountMenu({ compact = false, className = '', align = 'right' }) {
   const [open, setOpen] = useState(false);
   const box = useRef();
   const nav = useNavigate();
@@ -41,7 +41,7 @@ export function AccountMenu({ compact = false, className = '' }) {
         {compact && <span className="sr-only">{name}, account menu</span>}
       </button>
       {open && (
-        <div role="menu" className="absolute left-0 top-full z-30 mt-2 w-56 rounded-2xl border border-line bg-surface p-1.5 shadow-xl">
+        <div role="menu" className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} top-full z-30 mt-2 w-56 rounded-2xl border border-line bg-surface p-1.5 shadow-xl`}>
           <div className="px-3 pb-1.5 pt-1 text-xs text-ink/50">{auth.user?.email || auth.user?.phone || ''}</div>
           <Link role="menuitem" to="/account" className={item}>⚙️ Account</Link>
           <Link role="menuitem" to="/profile" className={item}>👤 Profile</Link>

@@ -217,7 +217,11 @@ const icon = { danger: '🚨', warn: '⚠️', good: '✅', tip: '💡' };
 export function Insights() {
   const [d, setD] = useState(null);
   const [busy, setBusy] = useState(false);
-  const load = (refresh) => { setBusy(true); api('/insights' + (refresh ? '?refresh=1' : '')).then(setD).catch(() => setD(null)).finally(() => setBusy(false)); };
+  const [note, setNote] = useState('');
+  const load = (refresh) => {
+    setBusy(true); setNote('');
+    api('/insights' + (refresh ? '?refresh=1' : '')).then((r) => { setD(r); if (refresh) setNote('Checked again just now. ' + (r.insights?.length === 1 && r.insights[0].title === 'All clear' ? 'Nothing has changed, so the result is the same.' : 'Results are up to date.')); }).catch(() => { setD(null); if (refresh) setNote('Could not refresh. Please try again.'); }).finally(() => setBusy(false));
+  };
   useEffect(() => { load(false); }, []);
   return (
     <div className="rounded-3xl bg-surface border border-ink/10 p-6">
@@ -225,6 +229,7 @@ export function Insights() {
         <h3 className="font-semibold">✨ AI insights</h3>
         <button className="text-sm text-leaf disabled:opacity-50" disabled={busy} onClick={() => load(true)}>{busy ? 'Analysing…' : 'Refresh'}</button>
       </div>
+      {note && <p className="mb-2 text-xs text-ink/60" role="status">{note}{d?.generatedAt && ` (${new Date(d.generatedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })})`}</p>}
       {!d && <p className="text-sm text-ink/60">{busy ? 'Analysing your spending…' : 'Insights are unavailable right now.'}</p>}
       {d?.summary && <p className="text-sm leading-relaxed bg-leaf-soft rounded-2xl p-4 mb-3">{d.summary}<span className="block text-xs text-ink/50 mt-2">Written by Gemini from your totals. Not financial advice.</span><VerifiedBadge verified={d.verified} /></p>}
       <div className="grid sm:grid-cols-2 gap-3">

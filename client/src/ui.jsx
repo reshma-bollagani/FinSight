@@ -28,6 +28,23 @@ export function PageHead({ title, sub }) {
   return <div className="mb-2"><h1 className="text-4xl font-bold tracking-tight">{title}</h1>{sub && <p className="text-ink/60 mt-1">{sub}</p>}</div>;
 }
 
+// A short "what is this page and how does it work" note. Open by default the first time, then it
+// remembers that you closed it (per page, per browser). Always one click away via the title.
+export function HelpNote({ id, title = 'What is this page for?', children }) {
+  const key = 'fs-help-' + id;
+  const read = () => { try { return localStorage.getItem(key) !== 'closed'; } catch { return true; } };
+  const [open, setOpen] = useState(read);
+  const toggle = () => { const n = !open; setOpen(n); try { localStorage.setItem(key, n ? 'open' : 'closed'); } catch { /* optional */ } };
+  return (
+    <aside className="mb-4 rounded-2xl border border-line bg-leaf-soft/60 px-4 py-3 text-sm" data-testid={'help-' + id}>
+      <button type="button" onClick={toggle} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left font-semibold">
+        <span>💡 {title}</span><span className="text-xs text-ink/50" aria-hidden="true">{open ? 'Hide' : 'Show'}</span>
+      </button>
+      {open && <div className="mt-2 space-y-2 text-ink/75">{children}</div>}
+    </aside>
+  );
+}
+
 export function Empty({ title, text }) {
   return (
     <div className="text-center py-10">

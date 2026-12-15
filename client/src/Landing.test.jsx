@@ -14,7 +14,7 @@ describe('Landing page', () => {
     expect(screen.getByRole('link', { name: 'Explore features' })).toHaveAttribute('href', '#features');
   });
 
-  test('the top-left navigation shows Log in when signed out', () => {
+  test('the top-right navigation shows Log in when signed out', () => {
     view();
     const header = screen.getByRole('banner');
     expect(within(header).getByRole('link', { name: 'Log in' })).toBeInTheDocument();

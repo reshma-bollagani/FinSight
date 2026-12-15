@@ -29,10 +29,9 @@ function Shell({ children }) {
     <div className="min-h-screen lg:flex">
       <aside className="hidden lg:flex flex-col gap-1 w-64 p-5 sticky top-0 h-screen bg-surface border-r border-ink/10">
         <div className="mb-3 px-2 flex items-center justify-between"><Link to="/"><Logo /></Link><ThemeToggle /></div>
-        <AccountMenu className="mb-4" />
         {links.map(([to, label, icon]) => <NavLink key={to} to={to} end={to === '/'} className={cls}><span>{icon}</span>{label}</NavLink>)}
       </aside>
-      <main className="flex-1 p-5 pb-24 lg:p-10 max-w-6xl w-full"><div className="lg:hidden flex items-center justify-between mb-5"><div className="flex items-center gap-3"><AccountMenu compact /><Logo size={30} /></div><ThemeToggle /></div><div key={loc.pathname} className="page-in">{children}</div></main>
+      <main className="flex-1 min-w-0 p-5 pb-24 lg:p-10 max-w-6xl w-full"><div className="mb-5 flex items-center justify-between gap-3"><div className="lg:hidden"><Logo size={30} /></div><div className="flex items-center gap-3 ml-auto"><div className="lg:hidden"><ThemeToggle /></div><AccountMenu compact={false} className="w-auto min-w-[10rem] max-w-[14rem]" /></div></div><div key={loc.pathname} className="page-in">{children}</div></main>
       <nav className="lg:hidden fixed bottom-0 inset-x-0 z-10 bg-surface border-t border-ink/10 flex justify-around py-2">
         {links.slice(0, 5).map(([to, label, icon]) => (
           <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex flex-col items-center text-[11px] px-2 ${isActive ? 'text-leaf font-semibold' : 'text-ink/60'}`}><span className="text-lg">{icon}</span>{label}</NavLink>
@@ -57,6 +56,20 @@ function CountUp({ v }) {
   return inr(n);
 }
 
+// One-time nudge so notifications are discoverable (they used to live only on the Account page).
+function NotifyPrompt() {
+  const can = typeof Notification !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && Notification.permission === 'default';
+  const [hide, setHide] = useState(() => { try { return localStorage.getItem('fs-notify-nudge') === '1'; } catch { return false; } });
+  if (!can || hide) return null;
+  const close = () => { setHide(true); try { localStorage.setItem('fs-notify-nudge', '1'); } catch { /* optional */ } };
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-leaf-soft/60 px-4 py-3 text-sm" data-testid="notify-nudge">
+      <span>🔔 Get an alert when a budget reaches 80% or 100%, plus a weekly summary.</span>
+      <span className="flex gap-2"><Link to="/account" className="rounded-xl bg-leaf px-3 py-1.5 font-semibold text-white">Turn on notifications</Link><button type="button" onClick={close} className="rounded-xl px-3 py-1.5 text-ink/60 hover:bg-ink/5">Not now</button></span>
+    </div>
+  );
+}
+
 function Dashboard() {
   const [d, setD] = useState(null);
   useEffect(() => { api('/dashboard').then(setD); }, []);
@@ -68,6 +81,7 @@ function Dashboard() {
   const mini = (label, v) => <div><div className="text-xs text-white/60">{label}</div><div className="font-semibold"><CountUp v={v} /></div></div>;
   return (
     <div className="space-y-6">
+      <NotifyPrompt />
       <div><p className="text-sm text-ink/60">{new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</p><h1 className="text-3xl font-bold">Hi {name} 👋</h1></div>
       <div className="grid lg:grid-cols-5 gap-4">
         <div className="lg:col-span-3 rounded-3xl bg-gradient-to-br from-leaf to-[#0B2E7A] text-white p-6">

@@ -12,35 +12,35 @@ services:
       interval: 5s
       retries: 20
 
+  # Spring Boot (Java 21) API
   server:
-    build: ./server
+    build: ./backend
     restart: unless-stopped
     environment:
-      DATABASE_URL: mysql://root:${DB_PASSWORD:-rootpass}@db:3306/finsight
-      NODE_ENV: ${NODE_ENV:-development}
-      # migrate = apply tracked migrations (safe). push / push-force are for throwaway local databases only.
-      DB_MODE: ${DB_MODE:-migrate}
-      TRUST_PROXY: "1"
+      DB_URL: jdbc:mysql://db:3306/finsight?useUnicode=true&characterEncoding=utf8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true
+      DB_USER: root
+      DB_PASSWORD: ${DB_PASSWORD:-rootpass}
+      PRODUCTION: ${PRODUCTION:-false}
       JWT_SECRET: ${JWT_SECRET:-dev_access_secret_change_me}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev_refresh_secret_change_me}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       OTP_DEV_ECHO: ${OTP_DEV_ECHO:-true}
-      LOG_LEVEL: ${LOG_LEVEL:-info}
-      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
-      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
-      TWILIO_VERIFY_SID: ${TWILIO_VERIFY_SID:-}
       CLIENT_URL: ${CLIENT_URL:-http://localhost:8090}
       SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
+      DEMO_ENABLED: ${DEMO_ENABLED:-true}
+      OTP_SECRET: ${OTP_SECRET:-}
+      CRON_SECRET: ${CRON_SECRET:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@finsight.local}
-      CRON_SECRET: ${CRON_SECRET:-}
-      SENTRY_DSN: ${SENTRY_DSN:-}
-      DEMO_ENABLED: ${DEMO_ENABLED:-true}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+      TWILIO_VERIFY_SID: ${TWILIO_VERIFY_SID:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
     depends_on:
       db:
         condition: service_healthy

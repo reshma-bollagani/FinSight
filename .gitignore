@@ -1,21 +1,12 @@
-node_modules
+# secrets and local data
 .env
-dist
-backups
-# Environment secrets
 .env.*
 !.env.example
+*.sql
+backups/
+errors.txt
 
-# Logs
-logs/
-*.log
-
-# Testing
-coverage/
-
-# Build files
-build/
-
-# System files
-.DS_Store
-Thumbs.db
+# build output
+node_modules/
+dist/
+backend/target/

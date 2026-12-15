@@ -10,7 +10,7 @@ import { AccountMenu } from './Nav.jsx';
 const view = () => render(<MemoryRouter initialEntries={['/']}><Routes><Route path="*" element={<AccountMenu />} /></Routes></MemoryRouter>);
 const signIn = () => session.set({ accessToken: 'a', refreshToken: 'r', user: { id: 1, name: 'Asha Rao', email: 'asha@example.com' } });
 
-describe('AccountMenu (top-left navigation)', () => {
+describe('AccountMenu (top-right navigation)', () => {
   beforeEach(() => { api.mockClear(); });
 
   test('signed out: shows Log in only, with no Account, Profile or Log out', () => {

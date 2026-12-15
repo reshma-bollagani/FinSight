@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, inr } from './api.js';
 import { VerifiedBadge } from './Planner.jsx';
 import { AccountSummary } from './Account.jsx';
-import { Logo, ThemeToggle, PageHead, Empty } from './ui.jsx';
+import { Logo, ThemeToggle, PageHead, Empty, HelpNote } from './ui.jsx';
 
 const card = 'card-anim rounded-2xl bg-surface border border-line shadow-[0_4px_24px_-8px_rgba(19,99,223,0.18)] p-5';
 const input = 'w-full rounded-xl border border-ink/15 bg-surface px-3.5 py-2.5 text-sm focus:border-leaf focus:ring-4 focus:ring-leaf/15 outline-none transition';
@@ -179,6 +179,10 @@ export function CalendarPage() {
   return (
     <div className="space-y-6">
       <PageHead title="Calendar" sub="See which days your money moved" />
+      <HelpNote id="calendar" title="What is the calendar for?">
+        <p>It shows your spending <b>day by day</b>. Each day shows the amount spent, and darker days mean heavier spending, so you can spot expensive days (weekends, salary day, festivals) at a glance.</p>
+        <p>Use the arrows to move between months. Tap a day to see its transactions. Days with no entry are blank. If every day is blank, add a few transactions first.</p>
+      </HelpNote>
       <div className={card}>
         <div className="mb-4 flex items-center justify-between">
           <button className={ghost} onClick={() => shift(-1)} aria-label="Previous month">←</button>
@@ -226,6 +230,11 @@ export function HouseholdPage() {
   if (!d.household) return (
     <div className="space-y-6">
       <PageHead title="Household" sub="Share budgets with a partner or flatmates. Only transactions you mark as shared are visible." />
+      <HelpNote id="household" title="How does a household work?">
+        <p><b>Start a household</b> gives you an invite code. Send it to your partner or flatmates, and they enter it under <b>Join with a code</b>.</p>
+        <p>Members see shared budgets and shared spending for the month. Only transactions you tick <b>Share with household</b> on are visible to others. Everything else stays private to you.</p>
+        <p>Use it for rent, groceries and bills you split. You can try it with a second account.</p>
+      </HelpNote>
       {err && <p className="text-sm text-rose" role="alert">{err}</p>}
       <div className="grid gap-4 md:grid-cols-2">
         <form onSubmit={run(() => api('/household', { method: 'POST', body: { name } }))} className={`${card} space-y-3`}><h3 className="font-semibold">Start a household</h3><input className={input} placeholder="e.g. Flat 4B" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} maxLength={40} /><button className={btn}>Create</button></form>

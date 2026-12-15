@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Line } from 'react-chartjs-2';
 import { api, inr } from './api.js';
-import { PageHead, Empty } from './ui.jsx';
+import { PageHead, Empty, HelpNote } from './ui.jsx';
 
 const card = 'card-anim rounded-2xl bg-surface border border-line shadow-[0_4px_24px_-8px_rgba(19,99,223,0.18)] p-5';
 const input = 'w-full rounded-xl border border-ink/15 bg-surface px-3.5 py-2.5 text-sm focus:border-leaf focus:ring-4 focus:ring-leaf/15 outline-none transition';
@@ -138,6 +138,10 @@ export function AnomaliesPage() {
   return (
     <div className="space-y-6">
       <PageHead title="Unusual spending" sub="Large, duplicate and out-of-pattern charges" />
+      <HelpNote id="unusual" title="What is “Unusual” and how does it work?">
+        <p>FinSight scans your transactions for charges that look wrong: a <b>much larger than normal</b> amount for that category, a <b>possible duplicate</b> (same shop and amount close together), or a <b>new merchant</b> with a big charge.</p>
+        <p>Press <b>Scan now</b> to check. For each finding choose <b>This was me</b> (it was fine), <b>Mark reviewed</b> or <b>Dismiss</b>; you can <b>Reopen</b> it later. It uses simple maths on your own history, no AI guessing. You need a few weeks of transactions before it has a pattern to compare against.</p>
+      </HelpNote>
       <div className={`${card} flex flex-wrap items-center gap-3 justify-between`}>
         <div className="flex gap-2 flex-wrap">
           {STATUS_TABS.map((s) => <button key={s} onClick={() => setTab(s)} className={`rounded-full px-3.5 py-1.5 text-sm capitalize ${tab === s ? 'bg-leaf text-white' : 'bg-paper'}`}>{s}{d?.counts ? ` (${d.counts[s]})` : ''}</button>)}

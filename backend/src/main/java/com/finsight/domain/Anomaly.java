@@ -23,7 +23,7 @@ public class Anomaly {
     private String type;
     private String severity = "warn";
     private String title;
-    @Column(columnDefinition = "TEXT")
+    @Column(length = 8000)
     private String detail;
     @Column(precision = 12, scale = 2)
     private BigDecimal amount;

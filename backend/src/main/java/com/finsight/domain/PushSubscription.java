@@ -18,7 +18,7 @@ public class PushSubscription {
 
     private Integer userId;
     private String endpointHash;
-    @Column(columnDefinition = "TEXT")
+    @Column(length = 8000)
     private String endpoint;
     private String p256dh;
     private String auth;

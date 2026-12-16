@@ -18,7 +18,7 @@ public class ChatMessage {
 
     private Integer userId;
     private String role;
-    @Column(columnDefinition = "TEXT")
+    @Column(length = 8000)
     private String content;
     private Instant createdAt;
 

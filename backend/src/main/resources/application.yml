@@ -22,7 +22,7 @@ spring:
     # keep column names exactly as the existing tables spell them (userId, categoryId ...)
   flyway:
     enabled: true
-    # Databases created earlier by the Node/Prisma version already contain these 3 migrations:
+    # An existing database that already contains migrations 1-3 is baselined at version 3:
     baseline-on-migrate: true
     baseline-version: "3"
   jackson:

@@ -52,6 +52,26 @@ If a figure does not match, a chat reply is retried once and then shown with a w
 
 ---
 
+## Screenshots
+
+**Home**: this month's forecast, what is left to spend, and AI insights.
+
+![Home dashboard](docs/screenshots/01-home.png)
+
+**Transactions**: quick add in plain words, receipt scan, automatic categories and search.
+
+![Transactions](docs/screenshots/02-transactions.png)
+
+**Analytics**: savings rate, this month against last month, and spending by weekday.
+
+![Analytics](docs/screenshots/03-analytics.png)
+
+**Assistant**: answers use the user's own figures, and every number is checked against the data.
+
+![AI assistant](docs/screenshots/04-assistant.png)
+
+---
+
 ## Technology Stack
 
 | Category | Technology |

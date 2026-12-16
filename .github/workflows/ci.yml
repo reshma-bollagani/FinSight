@@ -7,7 +7,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21, cache: maven }
-      - run: cd backend && mvn -B test
+      - run: |
+          cd backend
+          for attempt in 1 2 3; do
+            if mvn -B -U test 2>&1 | tee /tmp/backend-maven.log; then
+              exit 0
+            fi
+            if ! grep -q 'status code: 429' /tmp/backend-maven.log || [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            sleep "$((attempt * 15))"
+          done
   client:
     runs-on: ubuntu-latest
     steps:

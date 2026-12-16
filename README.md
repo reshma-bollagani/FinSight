@@ -161,9 +161,7 @@ The first build downloads the Java libraries inside Docker, so it takes a few mi
 
 ## Backend
 
-Every feature runs on the Spring Boot backend: sign-in (email OTP, mobile OTP, password, Google), transactions, budgets, goals, AI assistant, insights, planner, unusual-spending checks, recurring payments, reports, CSV import/export, households, push notifications, scheduled jobs and rate limiting. The React app talks to it through the same `/api` paths as before, so nothing changes on screen.
-
-The backend replaced an earlier Node.js and Express version. The API paths and the database stayed the same, so the React app works unchanged.
+Every feature runs on the Spring Boot backend: sign-in (email OTP, mobile OTP, password, Google), transactions, budgets, goals, AI assistant, insights, planner, unusual-spending checks, recurring payments, reports, CSV import/export, households, push notifications, scheduled jobs and rate limiting. The React app talks to it through REST endpoints under `/api`.
 
 ---
 

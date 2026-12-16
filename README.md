@@ -2,7 +2,13 @@
 
 FinSight is a full-stack web application that lets users record income and expenses, set budgets and savings goals, and ask an AI assistant questions about their own money.
 
-The central idea is simple: **the numbers are calculated by code, not guessed by AI**. FinSight works out every total, forecast and budget status itself, then uses the AI only to explain those results in plain language. Each figure in an AI reply is also checked against the user's own data before it is shown.
+Every total, forecast and budget status is calculated by the backend code. The AI (Google Gemini) only puts those results into plain language, and each figure in its reply is checked against the user's own data before it is shown. If a number doesn't match, the answer is retried or replaced with the computed one.
+
+**What it does**
+- Tracks income and expenses, with auto-categorisation, quick add ("Swiggy 450 yesterday") and receipt scanning
+- Sets budgets and savings goals, and forecasts cash flow for the next 30, 60 and 90 days
+- Flags unusual spending, detects subscriptions and recurring payments, and answers "can I afford this?"
+- Supports shared household budgets, PDF reports, CSV import and export, and budget alerts
 
 The application uses a React frontend, a Java Spring Boot backend, MySQL and Google Gemini to provide spending tracking, planning tools and trustworthy financial insights.
 

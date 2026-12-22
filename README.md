@@ -336,4 +336,3 @@ Within the product itself, Gemini is used only to reword numbers that code has a
 
 GitHub: https://github.com/reshma-bollagani
 
-Developed as a full-stack and applied-AI portfolio project.

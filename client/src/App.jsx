@@ -1,10 +1,11 @@
 import { useEffect, useState, useRef } from 'react';
-import { Routes, Route, Navigate, NavLink, Link, useNavigate, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, NavLink, Link, useLocation } from 'react-router-dom';
 import Landing from './Landing.jsx';
 import Login from './Login.jsx';
 import { Logo, ThemeToggle, PageHead, Empty } from './ui.jsx';
 import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Legend, Filler } from 'chart.js';
 import { Line, Doughnut } from 'react-chartjs-2';
+import { LayoutDashboard, Receipt, Target, BarChart3, MessageSquareText, Compass, TriangleAlert, ClipboardList, FileText, Trophy, CalendarDays, Users, Repeat, ArrowDownUp, ShieldCheck, Send, Sparkles, MoreHorizontal, X } from 'lucide-react';
 import { api, session, inr } from './api.js';
 import { Analytics, Goals, DataPage, Recurring, Insights, Reports } from './Extra.jsx';
 import { AccountMenu } from './Nav.jsx';
@@ -20,23 +21,84 @@ const card = 'card-anim rounded-2xl bg-surface border border-line shadow-[0_4px_
 const input = 'w-full rounded-xl border border-ink/15 bg-surface px-3.5 py-2.5 text-sm focus:border-leaf focus:ring-4 focus:ring-leaf/15 outline-none transition';
 const btn = 'rounded-xl bg-gradient-to-r from-leaf to-[#12B5E5] text-white px-4 py-2.5 text-sm font-semibold shadow-md shadow-leaf/30 hover:brightness-110 active:scale-95 transition disabled:opacity-50';
 
+// Sidebar structure: headings, then pages. Each page has a short subtitle and an optional badge.
+export const NAV = [
+  { group: 'Daily finance', items: [
+    { to: '/', label: 'Overview', sub: 'Your month at a glance', Icon: LayoutDashboard, short: 'Home' },
+    { to: '/transactions', label: 'Transactions', sub: 'Full ledger history', Icon: Receipt },
+    { to: '/budgets', label: 'Budgets', sub: 'Spending limits', Icon: Target },
+    { to: '/recurring', label: 'Recurring', sub: 'Subscriptions and bills', Icon: Repeat },
+  ] },
+  { group: 'AI intelligence', items: [
+    { to: '/assistant', label: 'Ask FinSight', sub: 'Copilot chat', Icon: MessageSquareText, badge: 'AI', short: 'Ask' },
+    { to: '/anomalies', label: 'Unusual spending', sub: 'Anomaly detection', Icon: TriangleAlert, badge: 'Scan' },
+    { to: '/planner', label: 'Planner', sub: 'Can I afford it? Cash forecast', Icon: Compass },
+  ] },
+  { group: 'Planning', items: [
+    { to: '/goals', label: 'Goals', sub: 'Savings milestones', Icon: Trophy },
+    { to: '/review', label: 'Monthly review', sub: 'Period summary', Icon: ClipboardList },
+    { to: '/calendar', label: 'Calendar', sub: 'Day-by-day spending', Icon: CalendarDays },
+  ] },
+  { group: 'Insights and data', items: [
+    { to: '/analytics', label: 'Analytics', sub: 'Patterns in your spending', Icon: BarChart3 },
+    { to: '/reports', label: 'Reports', sub: 'Printable PDF summaries', Icon: FileText },
+    { to: '/household', label: 'Household', sub: 'Shared budgets', Icon: Users },
+    { to: '/data', label: 'Import and export', sub: 'CSV in, CSV out', Icon: ArrowDownUp },
+  ] },
+];
+const PHONE_TABS = ['/', '/transactions', '/budgets', '/assistant'];
+
+function NavItem({ it, onNavigate }) {
+  const { Icon } = it;
+  return (
+    <NavLink to={it.to} end={it.to === '/'} onClick={onNavigate} className={({ isActive }) => `group flex items-center gap-3 rounded-2xl px-2.5 py-2 transition ${isActive ? 'bg-leaf text-white shadow-md shadow-leaf/25' : 'text-ink hover:bg-ink/5'}`}>
+      {({ isActive }) => (<>
+        <span className={`grid size-9 shrink-0 place-items-center rounded-xl ${isActive ? 'bg-white/20' : 'bg-leaf-soft text-leaf'}`}><Icon size={18} strokeWidth={2} aria-hidden="true" /></span>
+        <span className="min-w-0 flex-1 leading-tight">
+          <span className="block truncate text-sm font-semibold">{it.label}</span>
+          <span className={`block truncate text-xs ${isActive ? 'text-white/75' : 'text-ink/50'}`}>{it.sub}</span>
+        </span>
+        {it.badge && <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${isActive ? 'bg-white/20 text-white' : 'bg-leaf-soft text-leaf'}`}>{it.badge}</span>}
+      </>)}
+    </NavLink>
+  );
+}
+
+function NavGroups({ onNavigate }) {
+  return NAV.map((g) => (
+    <div key={g.group} className="mb-3">
+      <div className="px-3 pb-1.5 pt-2 text-[11px] font-bold uppercase tracking-[.14em] text-ink/45">{g.group}</div>
+      <div className="space-y-1">{g.items.map((it) => <NavItem key={it.to} it={it} onNavigate={onNavigate} />)}</div>
+    </div>
+  ));
+}
+
 function Shell({ children }) {
-  const nav = useNavigate();
   const loc = useLocation();
-  const links = [['/', 'Home', '🏠'], ['/transactions', 'Transactions', '🧾'], ['/budgets', 'Budgets', '🎯'], ['/analytics', 'Analytics', '📊'], ['/assistant', 'Assistant', '✨'], ['/planner', 'Planner', '🧭'], ['/anomalies', 'Unusual', '🚨'], ['/review', 'Review', '📝'], ['/reports', 'Reports', '📄'], ['/goals', 'Goals', '🏆'], ['/calendar', 'Calendar', '📅'], ['/household', 'Household', '👥'], ['/recurring', 'Recurring', '🔁'], ['/data', 'Import & export', '📥']];
-  const cls = ({ isActive }) => `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm ${isActive ? 'bg-leaf-soft text-leaf font-semibold' : 'text-ink/70 hover:bg-ink/5'}`;
+  const [more, setMore] = useState(false);
+  useEffect(() => { setMore(false); }, [loc.pathname]);
+  const flat = NAV.flatMap((g) => g.items);
+  const tabs = PHONE_TABS.map((to) => flat.find((i) => i.to === to));
+  const tab = ({ isActive }) => `flex flex-col items-center gap-0.5 px-2 text-[11px] ${isActive ? 'text-leaf font-semibold' : 'text-ink/60'}`;
   return (
     <div className="min-h-screen lg:flex">
-      <aside className="hidden lg:flex flex-col gap-1 w-64 p-5 sticky top-0 h-screen bg-surface border-r border-ink/10">
-        <div className="mb-3 px-2 flex items-center justify-between"><Link to="/"><Logo /></Link><ThemeToggle /></div>
-        {links.map(([to, label, icon]) => <NavLink key={to} to={to} end={to === '/'} className={cls}><span>{icon}</span>{label}</NavLink>)}
+      <aside className="hidden lg:flex flex-col w-72 shrink-0 p-4 sticky top-0 h-screen overflow-y-auto bg-surface border-r border-ink/10" aria-label="Main navigation">
+        <div className="mb-3 flex items-center justify-between px-2"><Link to="/"><Logo /></Link><ThemeToggle /></div>
+        <NavGroups />
       </aside>
       <main className="flex-1 min-w-0 p-5 pb-24 lg:p-10 max-w-6xl w-full"><div className="mb-5 flex items-center justify-between gap-3"><div className="lg:hidden"><Logo size={30} /></div><div className="flex items-center gap-3 ml-auto"><div className="lg:hidden"><ThemeToggle /></div><AccountMenu compact={false} className="w-auto min-w-[10rem] max-w-[14rem]" /></div></div><div key={loc.pathname} className="page-in">{children}</div></main>
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-10 bg-surface border-t border-ink/10 flex justify-around py-2">
-        {links.slice(0, 5).map(([to, label, icon]) => (
-          <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `flex flex-col items-center text-[11px] px-2 ${isActive ? 'text-leaf font-semibold' : 'text-ink/60'}`}><span className="text-lg">{icon}</span>{label}</NavLink>
-        ))}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 z-10 bg-surface border-t border-ink/10 flex justify-around py-2" aria-label="Quick navigation">
+        {tabs.map((it) => <NavLink key={it.to} to={it.to} end={it.to === '/'} className={tab}><it.Icon size={20} aria-hidden="true" />{it.short || it.label}</NavLink>)}
+        <button type="button" onClick={() => setMore(true)} className="flex flex-col items-center gap-0.5 px-2 text-[11px] text-ink/60"><MoreHorizontal size={20} aria-hidden="true" />More</button>
       </nav>
+      {more && (
+        <div className="lg:hidden fixed inset-0 z-20 flex items-end bg-black/50" onClick={() => setMore(false)}>
+          <div role="dialog" aria-label="All pages" className="max-h-[82vh] w-full overflow-y-auto rounded-t-3xl bg-surface p-4 pb-8" onClick={(e) => e.stopPropagation()}>
+            <div className="mb-1 flex items-center justify-between px-2"><span className="font-semibold">All pages</span><button type="button" aria-label="Close" onClick={() => setMore(false)} className="grid size-9 place-items-center rounded-xl hover:bg-ink/5"><X size={18} /></button></div>
+            <NavGroups onNavigate={() => setMore(false)} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -216,6 +278,18 @@ function Budgets() {
   );
 }
 
+const SUGGESTED = ['Am I overspending this month?', 'How much can I spend per day for the rest of the month?', 'Can I afford to buy a ₹15,000 laptop?', 'Why did my spending change this month?', 'Which category should I cut first?', 'What are my subscriptions?'];
+const clock = (v) => new Date(v || Date.now()).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+
+function Copilot({ time, children }) {
+  return (
+    <div className="w-fit max-w-[85%]">
+      <div className="mb-1 flex items-center gap-2 text-xs text-ink/55"><span className="grid size-6 place-items-center rounded-full bg-leaf-soft text-leaf"><Sparkles size={13} aria-hidden="true" /></span><span className="font-semibold text-ink/80">FinSight Copilot</span><span>{time}</span></div>
+      {children}
+    </div>
+  );
+}
+
 function Assistant() {
   const [msgs, setMsgs] = useState([]);
   const [text, setText] = useState('');
@@ -223,30 +297,53 @@ function Assistant() {
   const end = useRef();
   const [ai, setAi] = useState(null);
   useEffect(() => { api('/chat').then(setMsgs); api('/ai/status').then(setAi).catch(() => setAi({ ok: false, error: 'Cannot reach the server' })); }, []);
-  useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }); }, [msgs]);
+  useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, [msgs, busy]);
   const send = async (m) => {
     if (!m.trim() || busy) return;
-    setMsgs((p) => [...p, { role: 'user', content: m }]); setText(''); setBusy(true);
-    try { const r = await api('/chat', { method: 'POST', body: { message: m } }); setMsgs((p) => [...p, { role: 'assistant', content: r.reply, verification: r.verification }]); }
-    catch (e) { setMsgs((p) => [...p, { role: 'assistant', content: e.message }]); }
+    setMsgs((p) => [...p, { role: 'user', content: m, createdAt: new Date().toISOString() }]); setText(''); setBusy(true);
+    try { const r = await api('/chat', { method: 'POST', body: { message: m } }); setMsgs((p) => [...p, { role: 'assistant', content: r.reply, verification: r.verification, createdAt: new Date().toISOString() }]); }
+    catch (e) { setMsgs((p) => [...p, { role: 'assistant', content: e.message, createdAt: new Date().toISOString() }]); }
     setBusy(false);
   };
-  const ideas = ['Am I overspending this month?', 'How much can I spend per day for the rest of the month?', 'Which category should I cut first?', 'Compare this month with last month so far'];
   return (
-    <div className="flex flex-col h-[calc(100vh-5rem)]">
-      <PageHead title="Assistant" sub="Reads your latest data on every question" />
-      {ai && <div className={`rounded-xl px-4 py-2 text-sm ${ai.ok ? "bg-gain-soft text-gain" : "bg-rose/10 text-rose"}`}>{ai.ok ? `✓ AI connected (${ai.model})` : `AI problem: ${ai.error}. Answers will use your data without AI wording.`}</div>}
-      <div className={`${card} flex-1 overflow-y-auto space-y-3`}>
-        {msgs.length === 0 && <div className="space-y-2"><p className="text-sm text-ink/60">Ask about your spending. Try one:</p>{ideas.map((i) => <button key={i} onClick={() => send(i)} className="block text-left text-sm rounded-xl bg-leaf-soft px-3.5 py-2">{i}</button>)}</div>}
-        {msgs.map((m, i) => <div key={i} className={`max-w-[80%] rounded-2xl px-4 py-2.5 text-sm whitespace-pre-wrap ${m.role === 'user' ? 'ml-auto bg-leaf text-white' : 'bg-paper'}`}>{m.content}{m.role === 'assistant' && <div><VerifiedBadge v={m.verification} /></div>}</div>)}
-        {busy && <div className="text-sm text-ink/50">Looking at your numbers…</div>}
+    <div className="space-y-4">
+      <div className={`${card} !p-0`}>
+        <div className="flex flex-wrap items-center justify-between gap-3 p-5">
+          <div className="flex items-center gap-4">
+            <span className="grid size-12 shrink-0 place-items-center rounded-full bg-leaf-soft text-leaf"><MessageSquareText size={22} aria-hidden="true" /></span>
+            <div>
+              <div className="flex flex-wrap items-center gap-2"><h1 className="text-2xl font-bold tracking-tight">Ask FinSight</h1><span className="inline-flex items-center gap-1.5 rounded-full bg-gain-soft px-2.5 py-0.5 text-xs font-semibold text-gain"><span className="size-1.5 rounded-full bg-gain" aria-hidden="true" />Verified numbers</span></div>
+              <p className="mt-0.5 text-sm text-ink/60">Numbers are calculated by FinSight from your data, then explained in plain words.</p>
+              {ai && <p className={`mt-0.5 text-xs ${ai.ok ? 'text-gain' : 'text-rose'}`}>{ai.ok ? `✓ AI connected (${ai.model})` : `AI problem: ${ai.error}. Answers will use your data without AI wording.`}</p>}
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-2 rounded-full border border-line px-3.5 py-1.5 text-sm text-ink/65"><ShieldCheck size={16} className="text-leaf" aria-hidden="true" />Claim verifier: <b className="text-ink/80">±1%</b></span>
+        </div>
+        <div className="border-t border-line p-5">
+          <div className="mb-2.5 text-[11px] font-bold uppercase tracking-[.14em] text-ink/45">Suggested questions</div>
+          <div className="flex flex-wrap gap-2">{SUGGESTED.map((q) => <button key={q} type="button" disabled={busy} onClick={() => send(q)} className="rounded-full border border-line px-3.5 py-1.5 text-left text-sm transition hover:border-leaf hover:bg-leaf-soft disabled:opacity-50">{q} <span aria-hidden="true" className="text-ink/40">→</span></button>)}</div>
+        </div>
+      </div>
+      <div className={`${card} min-h-[20rem] max-h-[62vh] space-y-5 overflow-y-auto`} aria-live="polite">
+        {msgs.length === 0 && (
+          <Copilot time={clock()}>
+            <div className="rounded-2xl rounded-tl-md border border-line bg-paper px-4 py-3 text-sm leading-relaxed">
+              Hello! I am <b>FinSight</b>, your finance copilot. Every total, forecast and budget figure I give you is calculated by FinSight from your own transactions, and each number in my answers is checked against your data before it reaches your screen.
+              <p className="mt-2">Ask about your category spending, check whether you can afford a purchase, or find out what changed in your month.</p>
+            </div>
+          </Copilot>
+        )}
+        {msgs.map((m, i) => m.role === 'user'
+          ? <div key={i} className="ml-auto w-fit max-w-[80%]"><div className="whitespace-pre-wrap rounded-2xl rounded-tr-md bg-leaf px-4 py-2.5 text-sm text-white">{m.content}</div><div className="mt-1 text-right text-xs text-ink/45">{clock(m.createdAt)}</div></div>
+          : <Copilot key={i} time={clock(m.createdAt)}><div className="whitespace-pre-wrap rounded-2xl rounded-tl-md border border-line bg-paper px-4 py-3 text-sm leading-relaxed">{m.content}<div><VerifiedBadge v={m.verification} /></div></div></Copilot>)}
+        {busy && <Copilot time={clock()}><div className="rounded-2xl rounded-tl-md border border-line bg-paper px-4 py-3 text-sm text-ink/55">Looking at your numbers…</div></Copilot>}
         <div ref={end} />
       </div>
-      <form onSubmit={(e) => { e.preventDefault(); send(text); }} className="flex gap-3 mt-3">
-        <input className={input} placeholder="Ask about your spending" value={text} onChange={(e) => setText(e.target.value)} maxLength={500} />
-        <button className={btn} disabled={busy}>Send</button>
+      <form onSubmit={(e) => { e.preventDefault(); send(text); }} className="flex gap-3">
+        <input className={input} placeholder="Ask about your spending" aria-label="Ask about your spending" value={text} onChange={(e) => setText(e.target.value)} maxLength={500} />
+        <button className={`${btn} inline-flex items-center gap-2`} disabled={busy}><Send size={16} aria-hidden="true" />Send</button>
       </form>
-      <p className="text-xs text-ink/50 mt-2">Informational only, not financial advice. The assistant sees totals, not your full history.</p>
+      <p className="text-xs text-ink/50">Informational only, not financial advice. The assistant sees your totals, not your full history.</p>
     </div>
   );
 }
